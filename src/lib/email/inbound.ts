@@ -3,7 +3,7 @@ import { isEmailAppOn } from "@/lib/apps/mail-app";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { emitAfterReceive } from "@/lib/plugins/host";
 import { getDb } from "@/db";
-import { messages, outboundJobs, users } from "@/db/schema";
+import { emailClientMessages, messages, outboundJobs, users } from "@/db/schema";
 import { newId } from "@/lib/ids";
 import { buildSnippet, parseRawMime } from "@/lib/email/parse";
 import { matchReportAddress } from "@/lib/deliverability/report-address";
@@ -396,7 +396,8 @@ export async function getMessageWithBodyForUser(env: CloudflareEnv, user: Sessio
 	const db = getDb(env);
 	let found = await getMessageWithAccess(db, user, messageId);
 	if (!found?.access.canRead || isOthersDraft(found.message, user.id)) return null;
-	if (await openAccountMessage(env, messageId)) found = (await getMessageWithAccess(db, user, messageId)) ?? found;
+	const [accountMessage] = await db.select({ messageId: emailClientMessages.messageId }).from(emailClientMessages).where(eq(emailClientMessages.messageId, messageId)).limit(1);
+	if (accountMessage && await openAccountMessage(env, messageId)) found = (await getMessageWithAccess(db, user, messageId)) ?? found;
 	const message = { ...found.message, mailboxId: found.access.mailbox.id };
 	const threadRequest = includeThread && message.threadId
 		? getMessageThreadForAnchor(env, { ...message, viewerId: user.id }, true)
