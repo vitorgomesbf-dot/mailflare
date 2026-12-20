@@ -396,8 +396,14 @@ export async function getMessageWithBodyForUser(env: CloudflareEnv, user: Sessio
 	const db = getDb(env);
 	let found = await getMessageWithAccess(db, user, messageId);
 	if (!found?.access.canRead || isOthersDraft(found.message, user.id)) return null;
-	const [accountMessage] = await db.select({ messageId: emailClientMessages.messageId }).from(emailClientMessages).where(eq(emailClientMessages.messageId, messageId)).limit(1);
-	if (accountMessage && await openAccountMessage(env, messageId)) found = (await getMessageWithAccess(db, user, messageId)) ?? found;
+	let isAccountMessage = true;
+	try {
+		const [accountMessage] = await db.select({ messageId: emailClientMessages.messageId }).from(emailClientMessages).where(eq(emailClientMessages.messageId, messageId)).limit(1);
+		isAccountMessage = !!accountMessage;
+	} catch {
+		// Keep the original plugin dispatch behavior if the lookup is unavailable.
+	}
+	if (isAccountMessage && await openAccountMessage(env, messageId)) found = (await getMessageWithAccess(db, user, messageId)) ?? found;
 	const message = { ...found.message, mailboxId: found.access.mailbox.id };
 	const threadRequest = includeThread && message.threadId
 		? getMessageThreadForAnchor(env, { ...message, viewerId: user.id }, true)
@@ -435,8 +441,14 @@ export async function getMessageBodyForUser(env: CloudflareEnv, user: SessionUse
 	const db = getDb(env);
 	let found = await getMessageWithAccess(db, user, messageId);
 	if (!found?.access.canRead || isOthersDraft(found.message, user.id)) return null;
-	const [accountMessage] = await db.select({ messageId: emailClientMessages.messageId }).from(emailClientMessages).where(eq(emailClientMessages.messageId, messageId)).limit(1);
-	if (accountMessage && await openAccountMessage(env, messageId)) found = (await getMessageWithAccess(db, user, messageId)) ?? found;
+	let isAccountMessage = true;
+	try {
+		const [accountMessage] = await db.select({ messageId: emailClientMessages.messageId }).from(emailClientMessages).where(eq(emailClientMessages.messageId, messageId)).limit(1);
+		isAccountMessage = !!accountMessage;
+	} catch {
+		// Keep the original plugin dispatch behavior if the lookup is unavailable.
+	}
+	if (isAccountMessage && await openAccountMessage(env, messageId)) found = (await getMessageWithAccess(db, user, messageId)) ?? found;
 	return { body: { textBody: found.message.textBody, htmlBody: found.message.htmlBody } };
 }
 
