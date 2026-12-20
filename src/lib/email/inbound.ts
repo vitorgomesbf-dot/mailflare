@@ -435,7 +435,8 @@ export async function getMessageBodyForUser(env: CloudflareEnv, user: SessionUse
 	const db = getDb(env);
 	let found = await getMessageWithAccess(db, user, messageId);
 	if (!found?.access.canRead || isOthersDraft(found.message, user.id)) return null;
-	if (await openAccountMessage(env, messageId)) found = (await getMessageWithAccess(db, user, messageId)) ?? found;
+	const [accountMessage] = await db.select({ messageId: emailClientMessages.messageId }).from(emailClientMessages).where(eq(emailClientMessages.messageId, messageId)).limit(1);
+	if (accountMessage && await openAccountMessage(env, messageId)) found = (await getMessageWithAccess(db, user, messageId)) ?? found;
 	return { body: { textBody: found.message.textBody, htmlBody: found.message.htmlBody } };
 }
 
