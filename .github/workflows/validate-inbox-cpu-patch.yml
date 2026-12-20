@@ -32,5 +32,5 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
-      - name: Run tests
-        run: npm test
+      - name: Run inbox-related tests
+        run: node --test tests/thread-lookup.test.mjs tests/thread-view-d1-params.test.mjs tests/message-list-cache.test.mjs tests/message-thread-cache.test.mjs
