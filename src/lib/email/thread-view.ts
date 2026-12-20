@@ -1,7 +1,7 @@
 import { openAccountMessage } from "@/lib/mail-accounts";
 import { and, asc, eq, getTableColumns, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { messageAttachments, messages } from "@/db/schema";
+import { emailClientMessages, messageAttachments, messages } from "@/db/schema";
 import { getContactCardMap } from "@/lib/contacts/service";
 import { getPartyDisplayName } from "@/lib/contacts/utils";
 import { getFirstEmailAddressEntry, normalizeEmailAddress } from "@/lib/email/address";
@@ -35,7 +35,14 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 	if (!message?.mailboxId || isOthersDraft(message, user.id)) return null;
 	const access = await getMailboxAccessLevel(db, user, message.mailboxId);
 	if (!access?.canRead) return null;
-	await openAccountMessage(env, messageId);
+	let isAccountMessage = true;
+	try {
+		const [accountMessage] = await db.select({ messageId: emailClientMessages.messageId }).from(emailClientMessages).where(eq(emailClientMessages.messageId, messageId)).limit(1);
+		isAccountMessage = !!accountMessage;
+	} catch {
+		// Keep the original plugin dispatch behavior if the lookup is unavailable.
+	}
+	if (isAccountMessage) await openAccountMessage(env, messageId);
 
 	const { threadId, messages: items } = await getMessageThreadForAnchor(env, { ...message, id: messageId, mailboxId: message.mailboxId, viewerId: user.id }, false);
 	return { threadId, messages: items };
