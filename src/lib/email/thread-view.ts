@@ -35,8 +35,14 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 	if (!message?.mailboxId || isOthersDraft(message, user.id)) return null;
 	const access = await getMailboxAccessLevel(db, user, message.mailboxId);
 	if (!access?.canRead) return null;
-	const [accountMessage] = await db.select({ messageId: emailClientMessages.messageId }).from(emailClientMessages).where(eq(emailClientMessages.messageId, messageId)).limit(1);
-	if (accountMessage) await openAccountMessage(env, messageId);
+	let isAccountMessage = true;
+	try {
+		const [accountMessage] = await db.select({ messageId: emailClientMessages.messageId }).from(emailClientMessages).where(eq(emailClientMessages.messageId, messageId)).limit(1);
+		isAccountMessage = !!accountMessage;
+	} catch {
+		// Keep the original plugin dispatch behavior if the lookup is unavailable.
+	}
+	if (isAccountMessage) await openAccountMessage(env, messageId);
 
 	const { threadId, messages: items } = await getMessageThreadForAnchor(env, { ...message, id: messageId, mailboxId: message.mailboxId, viewerId: user.id }, false);
 	return { threadId, messages: items };
